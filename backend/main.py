@@ -5,11 +5,14 @@ Food coach command center - Healthie + Claude integration
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from dotenv import load_dotenv
 from typing import Dict, Optional
 from models import PatientBriefing, DraftRequest, DraftResponse, HandoffSummary, PatientInfo
 from healthie import get_patient_list, get_patient, get_charting_notes, get_appointments
 from llm import extract_briefing, draft_response, generate_handoff
 
+# Load environment variables
+load_dotenv()
 
 # Initialize FastAPI app
 app = FastAPI(

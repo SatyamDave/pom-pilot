@@ -1,33 +1,82 @@
 """
-LLM integration using Anthropic's Claude API for structured extraction and response drafting
+LLM integration using OpenRouter API for structured extraction and response drafting
 """
 
 import os
 import json
 import re
+import httpx
 from datetime import datetime
-from typing import List, Dict, Any
-from anthropic import Anthropic
+from typing import List, Dict, Any, Optional
 from models import PatientBriefing, DraftResponse, HandoffSummary, FoodPreferences
 
+# OpenRouter Configuration
+OPENROUTER_API_URL = "https://openrouter.ai/api/v1/chat/completions"
+DEFAULT_MODEL = "qwen/qwen3.6-plus-preview:free"
 
-# Initialize Anthropic client
-def get_anthropic_client() -> Anthropic:
-    """Get Anthropic client with API key from environment"""
-    api_key = os.environ.get("ANTHROPIC_API_KEY")
+def get_api_key() -> str:
+    """Get OpenRouter API key from environment"""
+    api_key = os.environ.get("OPENROUTER_API_KEY")
     if not api_key:
-        raise ValueError(
-            "ANTHROPIC_API_KEY environment variable not set. "
-            "Please set it with: export ANTHROPIC_API_KEY=your_key_here"
-        )
-    return Anthropic(api_key=api_key)
+        # Fallback to ANTHROPIC_API_KEY if that's what the user set
+        api_key = os.environ.get("ANTHROPIC_API_KEY")
+    
+    if not api_key or api_key == "sk-ant-test":
+        return ""
+    return api_key
 
+async def _make_llm_call(prompt: str, system_prompt: str = "") -> str:
+    """Execute a call to OpenRouter API"""
+    api_key = get_api_key()
+    if not api_key:
+        raise ValueError("OPENROUTER_API_KEY or ANTHROPIC_API_KEY not set in environment.")
+
+    headers = {
+        "Authorization": f"Bearer {api_key}",
+        "Content-Type": "application/json",
+        "HTTP-Referer": "https://pompilot.demo",
+        "X-Title": "PomPilot",
+    }
+
+    messages = [
+        {"role": "system", "content": system_prompt} if system_prompt else None,
+        {"role": "user", "content": prompt}
+    ]
+    # Filter out None system prompt
+    filtered_messages = [m for m in messages if m is not None]
+
+    payload = {
+        "model": DEFAULT_MODEL,
+        "messages": filtered_messages,
+        "response_format": { "type": "json_object" }
+    }
+
+    async with httpx.AsyncClient(timeout=60.0) as client:
+        response = await client.post(OPENROUTER_API_URL, json=payload, headers=headers)
+        if response.status_code != 200:
+            try:
+                error_data = response.json()
+            except:
+                error_data = response.text
+            raise Exception(f"OpenRouter API error (Status {response.status_code}): {error_data}")
+        
+        result = response.json()
+        if "choices" not in result or not result["choices"]:
+            raise Exception(f"Unexpected OpenRouter response format: {result}")
+            
+        return result["choices"][0]["message"]["content"]
 
 def parse_json_response(response_text: str) -> Dict[str, Any]:
-    """Parse JSON from Claude's response, handling ```json fencing"""
-    # Remove ```json and ``` fencing if present
-    cleaned = re.sub(r'^```json\s*\n?', '', response_text, flags=re.MULTILINE)
-    cleaned = re.sub(r'\n?```\s*$', '', cleaned, flags=re.MULTILINE)
+    """Parse JSON from LLM response, handling common issues"""
+    cleaned = response_text.strip()
+    # Remove markdown fencing if present
+    if cleaned.startswith("```json"):
+        cleaned = re.sub(r'^```json\s*\n?', '', cleaned)
+        cleaned = re.sub(r'\n?```\s*$', '', cleaned)
+    elif cleaned.startswith("```"):
+        cleaned = re.sub(r'^```\s*\n?', '', cleaned)
+        cleaned = re.sub(r'\n?```\s*$', '', cleaned)
+    
     cleaned = cleaned.strip()
 
     try:
@@ -44,15 +93,6 @@ async def extract_briefing(
 ) -> PatientBriefing:
     """
     Extract structured patient briefing from charting notes using Claude.
-
-    Args:
-        patient_id: Patient's ID
-        patient_name: Patient's name
-        charting_notes: List of charting notes from Healthie
-        appointments: List of appointments from Healthie
-
-    Returns:
-        PatientBriefing with extracted structured data
     """
     # Format notes into readable text
     notes_text = []
@@ -99,39 +139,26 @@ CRITICAL RULES:
 2. For hard_rules, err on the side of caution - if something seems like a restriction, include it
 3. Be specific in goals - "increase fiber" not "eat healthier"
 4. Communication style should be inferred from how the patient engages in the notes
-5. Return ONLY valid JSON - no markdown fencing, no explanations
+5. Return ONLY valid JSON."""
 
-Extract the information now:"""
+    response_text = await _make_llm_call(prompt, "You are a clinical data extraction assistant. Return JSON only.")
+    data = parse_json_response(response_text)
 
-    try:
-        client = get_anthropic_client()
-        message = client.messages.create(
-            model="claude-sonnet-4-20250514",
-            max_tokens=4096,
-            messages=[{"role": "user", "content": prompt}]
-        )
+    # Build PatientBriefing
+    briefing = PatientBriefing(
+        patient_id=patient_id,
+        patient_name=patient_name,
+        active_goals=data.get("active_goals", []),
+        hard_rules=data.get("hard_rules", []),
+        food_preferences=FoodPreferences(**data.get("food_preferences", {})),
+        communication_style=data.get("communication_style", ""),
+        recent_dietitian_items=data.get("recent_dietitian_items", []),
+        compliance_snapshot=data.get("compliance_snapshot", ""),
+        key_health_context=data.get("key_health_context", ""),
+        last_updated=datetime.now().isoformat()
+    )
 
-        response_text = message.content[0].text
-        data = parse_json_response(response_text)
-
-        # Build PatientBriefing
-        briefing = PatientBriefing(
-            patient_id=patient_id,
-            patient_name=patient_name,
-            active_goals=data.get("active_goals", []),
-            hard_rules=data.get("hard_rules", []),
-            food_preferences=FoodPreferences(**data.get("food_preferences", {})),
-            communication_style=data.get("communication_style", ""),
-            recent_dietitian_items=data.get("recent_dietitian_items", []),
-            compliance_snapshot=data.get("compliance_snapshot", ""),
-            key_health_context=data.get("key_health_context", ""),
-            last_updated=datetime.now().isoformat()
-        )
-
-        return briefing
-
-    except Exception as e:
-        raise Exception(f"Failed to extract briefing: {e}")
+    return briefing
 
 
 async def draft_response(
@@ -141,16 +168,7 @@ async def draft_response(
 ) -> DraftResponse:
     """
     Draft a personalized response to a patient message.
-
-    Args:
-        briefing: Full PatientBriefing for the patient
-        patient_message: The message from the patient
-        tone: Tone to use - "encouraging", "direct", or "educational"
-
-    Returns:
-        DraftResponse with draft text, context used, and warnings
     """
-    # Build tone guidance
     tone_guidance = {
         "encouraging": "Be warm and supportive. Lead with positives. Make it feel achievable.",
         "direct": "Be clear and actionable. No fluff. Get straight to the point.",
@@ -204,29 +222,16 @@ Return a JSON object:
   "draft": "your drafted response text",
   "context_used": ["list of profile elements you referenced, e.g. 'weight loss goal', 'gastroparesis restriction'"],
   "warnings": ["any safety concerns or conflicts with hard rules - empty if none"]
-}}
+}}"""
 
-Return ONLY valid JSON - no markdown fencing, no explanations."""
+    response_text = await _make_llm_call(prompt, "You are a professional food coach. Return JSON only.")
+    data = parse_json_response(response_text)
 
-    try:
-        client = get_anthropic_client()
-        message = client.messages.create(
-            model="claude-sonnet-4-20250514",
-            max_tokens=2048,
-            messages=[{"role": "user", "content": prompt}]
-        )
-
-        response_text = message.content[0].text
-        data = parse_json_response(response_text)
-
-        return DraftResponse(
-            draft=data.get("draft", ""),
-            context_used=data.get("context_used", []),
-            warnings=data.get("warnings", [])
-        )
-
-    except Exception as e:
-        raise Exception(f"Failed to draft response: {e}")
+    return DraftResponse(
+        draft=data.get("draft", ""),
+        context_used=data.get("context_used", []),
+        warnings=data.get("warnings", [])
+    )
 
 
 async def generate_handoff(
@@ -235,13 +240,6 @@ async def generate_handoff(
 ) -> HandoffSummary:
     """
     Generate a handoff summary for the dietitian.
-
-    Args:
-        briefing: Full PatientBriefing for the patient
-        recent_interactions: List of recent patient messages and coach responses
-
-    Returns:
-        HandoffSummary for dietitian
     """
     # Format interactions
     interactions_text = []
@@ -271,30 +269,17 @@ Generate a handoff summary as JSON:
   "patient_questions": ["questions that need dietitian input"],
   "adherence_notes": "brief notes on how well patient is following plan",
   "flags_for_dietitian": ["important items needing RD attention - medical concerns, struggles, conflicts"]
-}}
+}}"""
 
-Return ONLY valid JSON - no markdown fencing, no explanations."""
+    response_text = await _make_llm_call(prompt, "You are a clinical coordinator. Return JSON only.")
+    data = parse_json_response(response_text)
 
-    try:
-        client = get_anthropic_client()
-        message = client.messages.create(
-            model="claude-sonnet-4-20250514",
-            max_tokens=2048,
-            messages=[{"role": "user", "content": prompt}]
-        )
-
-        response_text = message.content[0].text
-        data = parse_json_response(response_text)
-
-        return HandoffSummary(
-            patient_id=briefing.patient_id,
-            patient_name=briefing.patient_name,
-            summary=data.get("summary", ""),
-            foods_discussed=data.get("foods_discussed", []),
-            patient_questions=data.get("patient_questions", []),
-            adherence_notes=data.get("adherence_notes", ""),
-            flags_for_dietitian=data.get("flags_for_dietitian", [])
-        )
-
-    except Exception as e:
-        raise Exception(f"Failed to generate handoff: {e}")
+    return HandoffSummary(
+        patient_id=briefing.patient_id,
+        patient_name=briefing.patient_name,
+        summary=data.get("summary", ""),
+        foods_discussed=data.get("foods_discussed", []),
+        patient_questions=data.get("patient_questions", []),
+        adherence_notes=data.get("adherence_notes", ""),
+        flags_for_dietitian=data.get("flags_for_dietitian", [])
+    )

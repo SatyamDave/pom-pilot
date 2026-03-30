@@ -1,6 +1,22 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import "tailwindcss";
+
+@theme {
+  --color-sage-50: #f6f7f4;
+  --color-sage-100: #e8ebe3;
+  --color-sage-200: #d3d9c9;
+  --color-sage-400: #94a37e;
+  --color-sage-600: #5d6d4d;
+  --color-sage-800: #3d4735;
+
+  --color-pom-50: #fef2f2;
+  --color-pom-100: #fee2e2;
+  --color-pom-300: #fca5a5;
+  --color-pom-500: #ef4444;
+  --color-pom-700: #b91c1c;
+
+  --font-sans: "DM Sans", ui-sans-serif, system-ui;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular;
+}
 
 @layer base {
   body {

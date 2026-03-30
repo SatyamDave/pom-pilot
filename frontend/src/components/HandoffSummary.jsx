@@ -1,32 +1,32 @@
 import { useState } from 'react';
-import { ChevronDown, ChevronRight, FileText, Copy, Check } from 'lucide-react';
+import { ChevronDown, ChevronRight, FileText, Copy, Check, AlertTriangle } from 'lucide-react';
 
-export function HandoffSummary({ briefing, onGenerateHandoff, handoff, loading, error }) {
+export function HandoffSummary({ briefing, onGenerate, handoff, loading, error }) {
   const [isOpen, setIsOpen] = useState(false);
   const [copied, setCopied] = useState(false);
 
   const handleGenerate = () => {
-    onGenerateHandoff();
+    onGenerate();
   };
 
   const handleCopy = () => {
     if (!handoff) return;
 
     const textToCopy = `
-DIETITIAN HANDOFF - ${handoff.patient_name}
+PRE-APPOINTMENT CLINICAL SUMMARY - ${handoff.patient_name}
 
 ${handoff.summary}
 
-Foods Discussed:
+Key Clinical Considerations:
 ${handoff.foods_discussed.map(f => `- ${f}`).join('\n')}
 
-Patient Questions:
+Open Questions for RD:
 ${handoff.patient_questions.map(q => `- ${q}`).join('\n')}
 
-Adherence Notes:
+Adherence Assessment:
 ${handoff.adherence_notes}
 
-Flags for Dietitian:
+Clinical Flags:
 ${handoff.flags_for_dietitian.map(f => `⚠️ ${f}`).join('\n')}
     `.trim();
 
@@ -36,148 +36,120 @@ ${handoff.flags_for_dietitian.map(f => `⚠️ ${f}`).join('\n')}
   };
 
   return (
-    <div className="bg-white rounded-lg border border-stone-200">
-      {/* Header - Collapsible */}
-      <button
-        onClick={() => setIsOpen(!isOpen)}
-        className="w-full flex items-center justify-between p-6 hover:bg-stone-50 transition-colors"
-      >
-        <div className="flex items-center gap-2">
-          <FileText className="w-5 h-5 text-stone-400" />
-          <h2 className="text-lg font-bold text-stone-900">Dietitian Handoff</h2>
+    <div className="bg-white rounded-3xl border border-stone-200 shadow-sm overflow-hidden flex flex-col">
+      {/* Header */}
+      <div className="bg-blue-50 px-6 py-4 border-b border-blue-100 flex items-center justify-between">
+        <div className="flex items-center gap-3">
+          <div className="w-8 h-8 bg-blue-600 rounded-lg flex items-center justify-center text-white shadow-sm shadow-blue-100">
+            <FileText className="w-4 h-4" />
+          </div>
+          <div>
+            <h2 className="text-sm font-bold text-blue-900 leading-tight">Pre-Appointment Summary</h2>
+            <p className="text-[10px] font-bold text-blue-600 uppercase tracking-wider">Clinical Flag Report</p>
+          </div>
         </div>
-        {isOpen ? (
-          <ChevronDown className="w-5 h-5 text-stone-400" />
-        ) : (
-          <ChevronRight className="w-5 h-5 text-stone-400" />
-        )}
-      </button>
+        <button
+          onClick={() => setIsOpen(!isOpen)}
+          className="p-2 text-blue-600 hover:bg-blue-100 rounded-lg transition-colors"
+        >
+          {isOpen ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
+        </button>
+      </div>
 
-      {/* Content */}
       {isOpen && (
-        <div className="px-6 pb-6 border-t border-stone-200 pt-4">
+        <div className="flex-1 overflow-y-auto p-6 space-y-6">
           {!handoff && !loading && (
-            <div>
-              <p className="text-sm text-stone-600 mb-4">
-                Generate a summary for the dietitian before their next appointment with this patient.
+            <div className="py-4 text-center space-y-4">
+              <p className="text-xs font-medium text-stone-500 leading-relaxed px-4">
+                Generate a clinical summary from the extracted patient profile for the dietitian's next session.
               </p>
               <button
                 onClick={handleGenerate}
                 disabled={!briefing}
-                className={`px-6 py-2 rounded-lg font-medium transition-colors ${
+                className={`w-full py-3 rounded-xl font-bold text-[11px] uppercase tracking-widest transition-all ${
                   briefing
-                    ? 'bg-sage-600 hover:bg-sage-700 text-white'
-                    : 'bg-stone-200 text-stone-400 cursor-not-allowed'
+                    ? 'bg-blue-600 hover:bg-blue-700 text-white shadow-lg shadow-blue-100'
+                    : 'bg-stone-100 text-stone-400 cursor-not-allowed'
                 }`}
               >
-                Generate Handoff Summary
+                Generate Clinical Summary
               </button>
             </div>
           )}
 
           {loading && (
-            <div className="flex items-center gap-3 text-stone-600">
-              <div className="animate-spin rounded-full h-5 w-5 border-2 border-sage-600 border-t-transparent"></div>
-              <span className="text-sm">Generating handoff summary...</span>
+            <div className="flex flex-col items-center justify-center py-8 gap-4">
+              <div className="w-10 h-10 border-4 border-blue-100 border-t-blue-600 rounded-full animate-spin"></div>
+              <p className="text-[10px] font-bold text-stone-400 uppercase tracking-widest animate-pulse">Analyzing patient profile...</p>
             </div>
           )}
 
           {error && (
-            <div className="p-3 bg-pom-50 border border-pom-200 rounded-lg">
-              <p className="text-sm text-pom-700">{error}</p>
+            <div className="bg-red-50 border border-red-200 rounded-2xl p-4 text-sm text-red-700">
+              {error}
             </div>
           )}
 
           {handoff && (
-            <div className="space-y-4">
-              {/* Summary */}
-              <div>
-                <h4 className="text-xs font-semibold uppercase tracking-wider text-stone-400 mb-2">
-                  Summary
-                </h4>
-                <p className="text-sm text-stone-700">{handoff.summary}</p>
+            <div className="space-y-6">
+              {/* Source label */}
+              <div className="flex items-center gap-2 text-[9px] font-bold text-stone-400 uppercase tracking-widest">
+                <span className="w-1 h-1 rounded-full bg-blue-400"></span>
+                Generated from extracted patient profile
               </div>
 
-              {/* Foods Discussed */}
-              {handoff.foods_discussed && handoff.foods_discussed.length > 0 && (
-                <div>
-                  <h4 className="text-xs font-semibold uppercase tracking-wider text-stone-400 mb-2">
-                    Foods Discussed
+              {/* Executive Summary */}
+              <section className="bg-stone-50 rounded-2xl p-5 border border-stone-100">
+                <h4 className="text-[10px] font-bold uppercase tracking-widest text-stone-400 mb-3">
+                  Clinical Overview
+                </h4>
+                <p className="text-sm text-stone-800 leading-relaxed font-medium">
+                  {handoff.summary}
+                </p>
+              </section>
+
+              {/* Flags Area */}
+              {handoff.flags_for_dietitian && handoff.flags_for_dietitian.length > 0 && (
+                <section className="bg-amber-50 rounded-2xl p-5 border border-amber-100">
+                  <h4 className="text-[10px] font-bold uppercase tracking-widest text-amber-600 mb-3 flex items-center gap-2">
+                    <AlertTriangle className="w-3 h-3" />
+                    Clinical Flags for RD
                   </h4>
-                  <div className="flex flex-wrap gap-2">
-                    {handoff.foods_discussed.map((food, idx) => (
-                      <span
-                        key={idx}
-                        className="bg-sage-50 text-sage-700 px-2 py-1 rounded-md text-sm font-mono"
-                      >
-                        {food}
-                      </span>
+                  <ul className="space-y-2">
+                    {handoff.flags_for_dietitian.map((flag, idx) => (
+                      <li key={idx} className="text-[13px] text-amber-900 font-bold flex items-start gap-3">
+                        <span className="mt-1.5 w-1 h-1 rounded-full bg-amber-400 shrink-0"></span>
+                        {flag}
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
+
+              {/* Patient Insights Grid */}
+              {handoff.patient_questions && handoff.patient_questions.length > 0 && (
+                <section>
+                  <h4 className="text-[10px] font-bold uppercase tracking-widest text-stone-400 mb-2">
+                    Questions for RD
+                  </h4>
+                  <div className="space-y-2">
+                    {handoff.patient_questions.map((q, i) => (
+                      <div key={i} className="bg-white p-3 rounded-xl border border-stone-100 text-sm text-stone-700 italic leading-snug">
+                         "{q}"
+                      </div>
                     ))}
                   </div>
-                </div>
+                </section>
               )}
 
-              {/* Patient Questions */}
-              {handoff.patient_questions && handoff.patient_questions.length > 0 && (
-                <div>
-                  <h4 className="text-xs font-semibold uppercase tracking-wider text-stone-400 mb-2">
-                    Questions Needing RD Input
-                  </h4>
-                  <ul className="space-y-1">
-                    {handoff.patient_questions.map((question, idx) => (
-                      <li key={idx} className="text-sm text-stone-700 flex items-start gap-2">
-                        <span className="text-stone-400">•</span>
-                        <span>{question}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-
-              {/* Adherence Notes */}
-              {handoff.adherence_notes && (
-                <div>
-                  <h4 className="text-xs font-semibold uppercase tracking-wider text-stone-400 mb-2">
-                    Adherence Notes
-                  </h4>
-                  <p className="text-sm text-stone-700">{handoff.adherence_notes}</p>
-                </div>
-              )}
-
-              {/* Flags */}
-              {handoff.flags_for_dietitian && handoff.flags_for_dietitian.length > 0 && (
-                <div className="bg-amber-50 border border-amber-200 rounded-lg p-3">
-                  <h4 className="text-xs font-semibold uppercase tracking-wider text-amber-700 mb-2">
-                    Flags for Dietitian
-                  </h4>
-                  <ul className="space-y-1">
-                    {handoff.flags_for_dietitian.map((flag, idx) => (
-                      <li key={idx} className="text-sm text-amber-900 flex items-start gap-2">
-                        <span>⚠️</span>
-                        <span>{flag}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-
-              {/* Copy Button */}
-              <div className="pt-2">
+              {/* Footer Actions */}
+              <div className="pt-4 border-t border-stone-100">
                 <button
                   onClick={handleCopy}
-                  className="flex items-center gap-2 px-4 py-2 bg-sage-600 hover:bg-sage-700 text-white rounded-lg font-medium text-sm transition-colors"
+                  className="w-full flex items-center justify-center gap-2 py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-bold text-[10px] uppercase tracking-widest transition-all shadow-lg shadow-blue-100"
                 >
-                  {copied ? (
-                    <>
-                      <Check className="w-4 h-4" />
-                      <span>Copied!</span>
-                    </>
-                  ) : (
-                    <>
-                      <Copy className="w-4 h-4" />
-                      <span>Copy Summary</span>
-                    </>
-                  )}
+                  {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                  <span>Copy to Clipboard</span>
                 </button>
               </div>
             </div>
