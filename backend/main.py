@@ -30,8 +30,9 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# In-memory briefing cache
+# In-memory caches
 briefing_cache: Dict[str, PatientBriefing] = {}
+latest_interactions: Dict[str, dict] = {}
 
 
 @app.get("/")
@@ -112,6 +113,14 @@ async def draft_patient_response(patient_id: str, request: DraftRequest):
             patient_message=request.patient_message,
             tone=request.tone
         )
+        
+        # Store the latest interaction for care coordination
+        from datetime import datetime
+        latest_interactions[patient_id] = {
+            "patient_message": request.patient_message,
+            "coach_response": response.draft,
+            "timestamp": datetime.now().isoformat()
+        }
 
         return response
 
@@ -137,14 +146,20 @@ async def generate_patient_handoff(patient_id: str):
         briefing = briefing_cache[patient_id]
 
         # In production, would fetch real interactions from database
-        # For demo, using empty interactions list
+        # For demo, pulling the single in-memory interaction if it exists
         recent_interactions = []
+        latest = latest_interactions.get(patient_id)
+        if latest:
+            recent_interactions.append(latest)
 
         # Generate handoff
         handoff = await generate_handoff(
             briefing=briefing,
             recent_interactions=recent_interactions
         )
+        
+        # Inject the raw latest interaction so UI can display it
+        handoff.latest_interaction = latest
 
         return handoff
 

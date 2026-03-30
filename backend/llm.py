@@ -259,15 +259,20 @@ Goals: {', '.join(briefing.active_goals) if briefing.active_goals else 'None'}
 Hard Rules: {', '.join(briefing.hard_rules) if briefing.hard_rules else 'None'}
 Health Context: {briefing.key_health_context or 'None'}
 
-RECENT TEXT INTERACTIONS:
+RECENT INTERACTION CONTEXT:
 {interactions_str}
+
+Incorporate this recent interaction into the clinical summary. Specifically highlight:
+- adherence / non-adherence
+- new symptoms
+- behavioral signals
 
 Generate a handoff summary as JSON:
 {{
   "summary": "2-3 sentence overview of recent interactions and overall status",
   "foods_discussed": ["specific foods mentioned"],
   "patient_questions": ["questions that need dietitian input"],
-  "adherence_notes": "brief notes on how well patient is following plan",
+  "adherence_notes": "brief notes on how well patient is following plan based on recent interaction",
   "flags_for_dietitian": ["important items needing RD attention - medical concerns, struggles, conflicts"]
 }}"""
 

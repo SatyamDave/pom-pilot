@@ -108,6 +108,25 @@ ${handoff.flags_for_dietitian.map(f => `⚠️ ${f}`).join('\n')}
                 </p>
               </section>
 
+              {/* Latest Interaction Context */}
+              {handoff.latest_interaction && (
+                <section className="bg-blue-50/50 rounded-2xl p-5 border border-blue-100">
+                  <h4 className="text-[10px] font-bold uppercase tracking-widest text-blue-600 mb-3">
+                    Latest Interaction
+                  </h4>
+                  <div className="space-y-3">
+                    <div className="bg-white p-3 rounded-xl border border-stone-100 shadow-sm">
+                      <p className="text-[9px] font-bold text-stone-400 uppercase tracking-wider mb-1">Patient</p>
+                      <p className="text-xs text-stone-700 italic line-clamp-3">"{handoff.latest_interaction.patient_message}"</p>
+                    </div>
+                    <div className="bg-pom-50 p-3 rounded-xl border border-pom-100 shadow-sm">
+                      <p className="text-[9px] font-bold text-pom-600 uppercase tracking-wider mb-1">Coach</p>
+                      <p className="text-xs text-stone-700 line-clamp-3">{handoff.latest_interaction.coach_response}</p>
+                    </div>
+                  </div>
+                </section>
+              )}
+
               {/* Flags Area */}
               {handoff.flags_for_dietitian && handoff.flags_for_dietitian.length > 0 && (
                 <section className="bg-amber-50 rounded-2xl p-5 border border-amber-100">

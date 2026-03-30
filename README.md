@@ -31,6 +31,9 @@ PomPilot solves this by instantly pulling raw transcripts from Healthie, extract
 
 This reduces the cognitive load on coaches from reading full transcripts to reviewing a structured, safe draft — enabling faster and more confident patient responses.
 
+#### Care Coordination
+The system automatically captures the latest coach-patient interaction and injects it into the pre-appointment Clinical Summary. This enables the dietitian to stay completely up-to-date on adherence, struggles, and behavioral signals without ever having to read through raw chat logs.
+
 ---
 
 ## Tech Stack

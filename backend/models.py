@@ -51,6 +51,7 @@ class HandoffSummary(BaseModel):
     patient_questions: List[str] = Field(default_factory=list, description="Questions that need RD input")
     adherence_notes: str = Field(default="", description="Notes on patient's adherence")
     flags_for_dietitian: List[str] = Field(default_factory=list, description="Important items needing RD attention")
+    latest_interaction: Optional[dict] = Field(default=None, description="The most recent message exchange")
 
 
 class PatientInfo(BaseModel):
